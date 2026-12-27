@@ -1,0 +1,3 @@
+// expect 42
+public class Box { public int V; public int Get() { return V; } }
+public class Program { public static int Main() { Box b = new Box(); b.V = 41; return b.Get() + 1; } }

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Sablec</RootNamespace>
+    <AssemblyName>sablec</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyVersion>1.0.0</AssemblyVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Sable standard library is embedded in the compiler binary, so
+         `sablec` is fully self-contained: no runtime lookup of stdlib files. -->
+    <EmbeddedResource Include="..\stdlib\**\*.sable" LinkBase="stdlib" />
+  </ItemGroup>
+
+</Project>
