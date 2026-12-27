@@ -1,0 +1,21 @@
+// expect 131
+public class Program {
+    public static int Main() {
+        string s = "AB";
+        char[] outBuf = new char[s.Length * 4 + 8];
+        int n = 0;
+        int i = 0;
+        while (i < s.Length) {
+            int c = s.CharAt(i);
+            n = EmitUtf8(outBuf, n, c);
+            i = i + 1;
+        }
+        int sum = 0;
+        for (int k = 0; k < n; k++) sum = sum + outBuf[k];
+        return sum;   // 131 if healthy
+    }
+    public static int EmitUtf8(char[] b, int n, int cp) {
+        if (cp < 0x80) { b[n] = (char)cp; return n + 1; }
+        return n + 4;
+    }
+}

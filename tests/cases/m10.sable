@@ -1,0 +1,2 @@
+// expect 101
+public class Program { public static int Main() { string s = "Hello"; int c = s.CharAt(1); return c; } }

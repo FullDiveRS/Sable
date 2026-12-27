@@ -1,0 +1,9 @@
+// expect 88
+public class Program {
+    public static int Main() {
+        char[] b = new char[2];
+        b[0] = 'X';
+        int c = b[0];
+        return c;
+    }
+}
