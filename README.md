@@ -1,3 +1,5 @@
+## this project was made by GLM 5.3 FLASH, you may use it, study it or fork it as long as it retains the MIT license
+
 # Sable — a memory-safe systems language with a from-scratch native compiler
 
 Sable is a C#-flavored, memory-safe programming language with **Java-style enums**
