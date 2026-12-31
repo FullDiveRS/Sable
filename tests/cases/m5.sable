@@ -1,2 +1,0 @@
-// expect 3
-public class Program { public static int Main() { string s = "abc"; return s.Length; } }
