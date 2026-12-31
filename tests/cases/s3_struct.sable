@@ -1,0 +1,17 @@
+// expect 38
+struct Point {
+  public int X;
+  public int Y;
+  public int Sum() { return X + Y; }
+}
+class A {
+  static Point Mk(int x, int y) { Point p = new Point(); p.X = x; p.Y = y; return p; }
+  static int Main() {
+    Point p = new Point();
+    p.X = 8; p.Y = 12;
+    Point q = Mk(30, 70);
+    Point[] ps = new Point[2];
+    ps[0] = p;
+    return p.Sum() + ps[0].X + (q.X + q.Y) / 10;   // 20 + 8 + 10
+  }
+}

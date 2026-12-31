@@ -1,0 +1,11 @@
+// expect 12
+using System;
+class A {
+  static int Main() {
+    int k = 2;
+    Func<int, Func<int>> mk = (n) => () => n * k;
+    Func<int> f = mk.Invoke(6);
+    Func<int, int, int> add = (x, y) => { int t = x + y; return t; };
+    return f.Invoke() == 12 && add.Invoke(1, 2) == 3 ? 12 : 1;
+  }
+}

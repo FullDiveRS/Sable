@@ -1,0 +1,7 @@
+using Lib;
+class App {
+  static int Main() {
+    Util util = new Util();
+    return Demo.Util.Six() + util.Five() + Util.Eight();
+  }
+}

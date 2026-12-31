@@ -1,0 +1,14 @@
+// expect 33
+public class Program {
+    public static int Thrower() { throw new Exception("boom"); }
+    public static int Main() {
+        try {
+            Dictionary d = new Dictionary();
+            d.Put("k", 5);
+            int q = (int)d.Get("missing");      // throws KeyNotFoundException
+            return 99;
+        } catch (Exception ex) {
+            return 33;                           // caught!
+        }
+    }
+}

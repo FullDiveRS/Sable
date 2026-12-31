@@ -1,0 +1,9 @@
+<Project Sable="1.0">
+  <PropertyGroup>
+    <AssemblyName>demo</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.sable" />
+    <Compile Include="lib/**/*.sable" />
+  </ItemGroup>
+</Project>

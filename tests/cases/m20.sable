@@ -1,0 +1,23 @@
+// expect 71
+public class Animal {
+    public virtual string Speak() { return "..."; }
+}
+public class Dog : Animal {
+    public override string Speak() { return "Woof"; }
+}
+public class Cat : Animal {
+    public override string Speak() { return "Meow"; }
+}
+public class Program {
+    public static int Main() {
+        Animal a = new Dog();
+        Animal b = new Cat();
+        int r = 0;
+        r = r + a.Speak().Length;      // Woof = 4 (virtual dispatch)
+        r = r + b.Speak().Length;      // Meow = 4
+        Animal[] zoo = new Animal[2];
+        zoo[0] = new Dog(); zoo[1] = new Cat();
+        foreach (Animal x in zoo) r = r + x.Speak().Length;   // +4 +4 = 16
+        return 55 + r;                  // 55 + 16 = 71
+    }
+}

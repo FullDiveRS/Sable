@@ -1,0 +1,849 @@
+// ============================================================================
+// Sable standard library — Core
+// Written in Sable itself. The compiler embeds these sources automatically.
+// Only `Sys` contains compiler intrinsics (extern); everything else is plain
+// Sable running on the x86-64 code generator.
+// ============================================================================
+
+// ---------------------------------------------------------------------------
+// Sys: the only escape hatch into the runtime. All methods are compiler
+// intrinsics; they are memory-safe wrappers and cannot be used to forge
+// pointers or bypass checks.
+// ---------------------------------------------------------------------------
+public static class Sys
+{
+    public static extern void WriteStdout(char[] bytes, int n);
+    public static extern void WriteStderr(char[] bytes, int n);
+    public static extern void Exit(int code);
+    public static extern long Millis();
+    public static extern double Sqrt(double d);
+    public static extern double Floor(double d);
+    public static extern double Ceil(double d);
+    public static extern int StrLen(string s);
+    public static extern int StrChar(string s, int i);
+    public static extern string NewString(char[] chars, int n);
+    public static extern int ArgCount();
+    public static extern char[] ArgUnits(int i);
+    public static extern string TypeName(object o);
+    public static extern Exception CurrentException();
+    public static extern string TraceAt(int frame);
+    public static extern int TraceDepth();
+}
+
+// ---------------------------------------------------------------------------
+// Exceptions
+// ---------------------------------------------------------------------------
+public class Exception
+{
+    public string Message;
+    public string __trace;
+
+    public Exception() { Message = "Exception of type 'Exception' was thrown."; }
+    public Exception(string msg) { Message = msg; }
+
+    public void __SetTrace(string t) { __trace = t; }
+    public string StackTrace { get { return __trace; } }
+
+    public override string ToString()
+    {
+        if (Message == null) return Sys.TypeName(this);
+        return Sys.TypeName(this) + ": " + Message;
+    }
+}
+
+public class NullReferenceException : Exception
+{
+    public NullReferenceException() : base("Object reference not set to an instance of an object.") { }
+    public NullReferenceException(string msg) : base(msg) { }
+}
+
+public class IndexOutOfRangeException : Exception
+{
+    public IndexOutOfRangeException() : base("Index was outside the bounds of the array.") { }
+    public IndexOutOfRangeException(string msg) : base(msg) { }
+}
+
+public class InvalidCastException : Exception
+{
+    public InvalidCastException() : base("Specified cast is not valid.") { }
+    public InvalidCastException(string msg) : base(msg) { }
+}
+
+public class DivideByZeroException : Exception
+{
+    public DivideByZeroException() : base("Division by zero.") { }
+    public DivideByZeroException(string msg) : base(msg) { }
+}
+
+public class OutOfMemoryException : Exception
+{
+    public OutOfMemoryException() : base("Insufficient memory: the arena heap is exhausted.") { }
+    public OutOfMemoryException(string msg) : base(msg) { }
+}
+
+public class StackOverflowException : Exception
+{
+    public StackOverflowException() : base("Stack overflow: call depth exceeded the limit.") { }
+    public StackOverflowException(string msg) : base(msg) { }
+}
+
+public class OverflowException : Exception
+{
+    public OverflowException() : base("Arithmetic operation resulted in an overflow.") { }
+    public OverflowException(string msg) : base(msg) { }
+}
+
+public class ArgumentException : Exception
+{
+    public ArgumentException() : base("Invalid argument.") { }
+    public ArgumentException(string msg) : base(msg) { }
+}
+
+public class ArgumentOutOfRangeException : Exception
+{
+    public ArgumentOutOfRangeException() : base("Argument was out of the legal range.") { }
+    public ArgumentOutOfRangeException(string msg) : base(msg) { }
+}
+
+public class InvalidOperationException : Exception
+{
+    public InvalidOperationException() : base("The operation is not valid in the current state.") { }
+    public InvalidOperationException(string msg) : base(msg) { }
+}
+
+public class FormatException : Exception
+{
+    public FormatException() : base("Input was not in a correct format.") { }
+    public FormatException(string msg) : base(msg) { }
+}
+
+public class KeyNotFoundException : Exception
+{
+    public KeyNotFoundException() : base("The given key was not present.") { }
+    public KeyNotFoundException(string msg) : base(msg) { }
+}
+
+// ---------------------------------------------------------------------------
+// Iteration interfaces (foreach over any IEnumerable)
+// ---------------------------------------------------------------------------
+public interface IEnumerable
+{
+    IEnumerator GetEnumerator();
+}
+
+public interface IEnumerator
+{
+    bool MoveNext();
+    object Current { get; }
+}
+
+// ---------------------------------------------------------------------------
+// String (compiler-known layout; methods implemented in Sable)
+// ---------------------------------------------------------------------------
+public class String
+{
+    public int Length { get { return Sys.StrLen(this); } }
+
+    public char CharAt(int i)
+    {
+        int c = Sys.StrChar(this, i);
+        return (char)c;
+    }
+
+    public char this[int i] { get { return CharAt(i); } }
+
+    public static string Concat(string a, string b)
+    {
+        if (a == null) return b;
+        if (b == null) return a;
+        int alen = a.Length;
+        int blen = b.Length;
+        int n = alen + blen;
+        char[] buf = new char[n];
+        for (int i = 0; i < alen; i++) buf[i] = a.CharAt(i);
+        for (int j = 0; j < blen; j++) buf[alen + j] = b.CharAt(j);
+        return Sys.NewString(buf, n);
+    }
+
+    public static string Join(string sep, string[] parts)
+    {
+        if (parts == null) return null;
+        string r = "";
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (i > 0) r = r + sep;
+            if (parts[i] != null) r = r + parts[i];
+        }
+        return r;
+    }
+
+    public static bool IsNullOrEmpty(string s)
+    {
+        return s == null || s.Length == 0;
+    }
+
+    public static int Compare(string a, string b)
+    {
+        if (a == null && b == null) return 0;
+        if (a == null) return -1;
+        if (b == null) return 1;
+        int n = a.Length < b.Length ? a.Length : b.Length;
+        for (int i = 0; i < n; i++)
+        {
+            int ca = a.CharAt(i);
+            int cb = b.CharAt(i);
+            if (ca != cb) return ca - cb;
+        }
+        return a.Length - b.Length;
+    }
+
+    public int CompareTo(string other) { return Compare(this, other); }
+
+    public override bool Equals(object other)
+    {
+        if (other == null) return false;
+        if (!(other is String)) return false;
+        String s = (String)other;
+        if (s.Length != Length) return false;
+        for (int i = 0; i < Length; i++)
+        {
+            if (s.CharAt(i) != CharAt(i)) return false;
+        }
+        return true;
+    }
+
+    public override int GetHashCode()
+    {
+        int h = 17;
+        for (int i = 0; i < Length; i++) h = h * 31 + CharAt(i);
+        return h;
+    }
+
+    public override string ToString() { return this; }
+
+    public bool Contains(string sub)
+    {
+        return IndexOf(sub) >= 0;
+    }
+
+    public int IndexOf(string sub)
+    {
+        if (sub == null) return -1;
+        int slen = sub.Length;
+        int n = Length;
+        if (slen == 0) return 0;
+        if (slen > n) return -1;
+        for (int i = 0; i + slen <= n; i++)
+        {
+            bool ok = true;
+            for (int j = 0; j < slen; j++)
+            {
+                if (CharAt(i + j) != sub.CharAt(j)) { ok = false; break; }
+            }
+            if (ok) return i;
+        }
+        return -1;
+    }
+
+    public int IndexOf(char c)
+    {
+        for (int i = 0; i < Length; i++)
+        {
+            if (CharAt(i) == c) return i;
+        }
+        return -1;
+    }
+
+    public int LastIndexOf(char c)
+    {
+        for (int i = Length - 1; i >= 0; i--)
+        {
+            if (CharAt(i) == c) return i;
+        }
+        return -1;
+    }
+
+    public bool StartsWith(string prefix)
+    {
+        if (prefix == null || prefix.Length > Length) return false;
+        for (int i = 0; i < prefix.Length; i++)
+        {
+            if (CharAt(i) != prefix.CharAt(i)) return false;
+        }
+        return true;
+    }
+
+    public bool EndsWith(string suffix)
+    {
+        if (suffix == null || suffix.Length > Length) return false;
+        int off = Length - suffix.Length;
+        for (int i = 0; i < suffix.Length; i++)
+        {
+            if (CharAt(off + i) != suffix.CharAt(i)) return false;
+        }
+        return true;
+    }
+
+    public string Substring(int start, int len)
+    {
+        if (start < 0 || len < 0 || start + len > Length)
+            throw new ArgumentOutOfRangeException("Substring out of range.");
+        char[] buf = new char[len];
+        for (int i = 0; i < len; i++) buf[i] = CharAt(start + i);
+        return Sys.NewString(buf, len);
+    }
+
+    public string Substring(int start)
+    {
+        return Substring(start, Length - start);
+    }
+
+    public string Replace(string oldStr, string newStr)
+    {
+        if (oldStr == null || oldStr.Length == 0) return this;
+        if (newStr == null) newStr = "";
+        string r = "";
+        int i = 0;
+        int n = Length;
+        while (i < n)
+        {
+            bool match = i + oldStr.Length <= n;
+            if (match)
+            {
+                for (int j = 0; j < oldStr.Length; j++)
+                {
+                    if (CharAt(i + j) != oldStr.CharAt(j)) { match = false; break; }
+                }
+            }
+            if (match) { r = r + newStr; i = i + oldStr.Length; }
+            else { r = r + CharAt(i); i = i + 1; }
+        }
+        return r;
+    }
+
+    public string ToUpper()
+    {
+        char[] buf = new char[Length];
+        for (int i = 0; i < Length; i++)
+        {
+            int c = CharAt(i);
+            if (c >= 97 && c <= 122) c = c - 32;
+            buf[i] = (char)c;
+        }
+        return Sys.NewString(buf, Length);
+    }
+
+    public string ToLower()
+    {
+        char[] buf = new char[Length];
+        for (int i = 0; i < Length; i++)
+        {
+            int c = CharAt(i);
+            if (c >= 65 && c <= 90) c = c + 32;
+            buf[i] = (char)c;
+        }
+        return Sys.NewString(buf, Length);
+    }
+
+    public string Trim()
+    {
+        int start = 0;
+        int end = Length;
+        while (start < end && IsSpace(CharAt(start))) start = start + 1;
+        while (end > start && IsSpace(CharAt(end - 1))) end = end - 1;
+        return Substring(start, end - start);
+    }
+
+    static bool IsSpace(int c)
+    {
+        return c == 32 || c == 9 || c == 10 || c == 13;
+    }
+
+    public string[] Split(char sep)
+    {
+        int parts = 1;
+        for (int i = 0; i < Length; i++)
+        {
+            if (CharAt(i) == sep) parts = parts + 1;
+        }
+        string[] result = new string[parts];
+        int idx = 0;
+        int segStart = 0;
+        for (int i = 0; i < Length; i++)
+        {
+            if (CharAt(i) == sep)
+            {
+                result[idx] = Substring(segStart, i - segStart);
+                idx = idx + 1;
+                segStart = i + 1;
+            }
+        }
+        result[idx] = Substring(segStart, Length - segStart);
+        return result;
+    }
+
+    public char[] ToCharArray()
+    {
+        char[] buf = new char[Length];
+        for (int i = 0; i < Length; i++) buf[i] = CharAt(i);
+        return buf;
+    }
+
+    public string Repeat(int times)
+    {
+        string r = "";
+        for (int i = 0; i < times; i++) r = r + this;
+        return r;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Str: value formatting and parsing helpers
+// ---------------------------------------------------------------------------
+public static class Str
+{
+    public static string OfInt(int x)
+    {
+        long v = x;
+        return OfLong(v);
+    }
+
+    public static string OfLong(long v)
+    {
+        if (v == long.MinValue) return "-9223372036854775808";
+        bool neg = v < 0;
+        if (neg) v = 0 - v;
+        if (v == 0) return "0";
+        char[] tmp = new char[24];
+        int n = 0;
+        while (v > 0)
+        {
+            int digit = (int)(v % 10);
+            tmp[n] = (char)(48 + digit);
+            n = n + 1;
+            v = v / 10;
+        }
+        char[] outBuf = new char[n + (neg ? 1 : 0)];
+        int o = 0;
+        if (neg) { outBuf[0] = '-'; o = 1; }
+        for (int i = n - 1; i >= 0; i--)
+        {
+            outBuf[o] = tmp[i];
+            o = o + 1;
+        }
+        return Sys.NewString(outBuf, o);
+    }
+
+    public static string OfBool(bool b)
+    {
+        return b ? "true" : "false";
+    }
+
+    public static string OfChar(char c)
+    {
+        char[] buf = new char[1];
+        buf[0] = c;
+        return Sys.NewString(buf, 1);
+    }
+
+    public static string OfDouble(double v)
+    {
+        if (v != v) return "NaN";
+        double big = 1e308;
+        double inf = big * 10;
+        if (v >= inf) return "Infinity";
+        if (v <= 0 - inf) return "-Infinity";
+        if (v == 0) return "0";
+        bool neg = v < 0;
+        double d = neg ? 0 - v : v;
+        if (d >= 1e15)
+        {
+            int e = 0;
+            while (d >= 10) { d = d / 10; e = e + 1; }
+            string es = OfLong(e);
+            return (neg ? "-" : "") + FmtDigits(d) + "e+" + es;
+        }
+        if (d < 1e-4)
+        {
+            int e = 0;
+            while (d < 1) { d = d * 10; e = e - 1; }
+            return (neg ? "-" : "") + FmtDigits(d) + "e" + OfLong(e);
+        }
+        return neg ? "-" + FmtDigits(d) : FmtDigits(d);
+    }
+
+    static string FmtDigits(double d)
+    {
+        // d in [0, 1e15): integer part + up to 15 significant fractional digits
+        long ip = (long)d;
+        double frac = d - (double)ip;
+        string s = OfLong(ip);
+        if (frac <= 0) return s;
+        string f = "";
+        int digits = 0;
+        double x = frac;
+        while (digits < 15 && x > 0)
+        {
+            x = x * 10;
+            int dig = (int)x;
+            if (dig > 9) dig = 9;
+            f = f + OfInt(dig);
+            x = x - (double)dig;
+            digits = digits + 1;
+        }
+        while (f.EndsWith("0")) f = f.Substring(0, f.Length - 1);
+        if (f.Length == 0) return s;
+        return s + "." + f;
+    }
+
+    public static int ParseInt(string s)
+    {
+        long v = ParseLong(s);
+        if (v > int.MaxValue || v < int.MinValue)
+            throw new OverflowException("Value was too large or too small for an int.");
+        return (int)v;
+    }
+
+    public static long ParseLong(string s)
+    {
+        if (s == null || s.Length == 0)
+            throw new FormatException("Empty input string.");
+        int i = 0;
+        bool neg = false;
+        if (s.CharAt(0) == '-') { neg = true; i = 1; }
+        else if (s.CharAt(0) == '+') { i = 1; }
+        if (i >= s.Length)
+            throw new FormatException("No digits found.");
+        long v = 0;
+        for (; i < s.Length; i++)
+        {
+            int c = s.CharAt(i);
+            if (c < 48 || c > 57)
+                throw new FormatException("Unexpected character in number.");
+            v = v * 10 + (c - 48);
+        }
+        return neg ? 0 - v : v;
+    }
+
+    public static double ParseDouble(string s)
+    {
+        if (s == null || s.Length == 0)
+            throw new FormatException("Empty input string.");
+        int i = 0;
+        bool neg = false;
+        if (s.CharAt(0) == '-') { neg = true; i = 1; }
+        else if (s.CharAt(0) == '+') { i = 1; }
+        double v = 0;
+        bool any = false;
+        for (; i < s.Length && s.CharAt(i) >= 48 && s.CharAt(i) <= 57; i++)
+        {
+            v = v * 10 + (s.CharAt(i) - 48);
+            any = true;
+        }
+        if (i < s.Length && s.CharAt(i) == 46)
+        {
+            i = i + 1;
+            double scale = 0.1;
+            for (; i < s.Length && s.CharAt(i) >= 48 && s.CharAt(i) <= 57; i++)
+            {
+                v = v + (s.CharAt(i) - 48) * scale;
+                scale = scale * 0.1;
+                any = true;
+            }
+        }
+        if (!any)
+            throw new FormatException("No digits found.");
+        if (i < s.Length && (s.CharAt(i) == 101 || s.CharAt(i) == 69))
+        {
+            i = i + 1;
+            bool eneg = false;
+            if (i < s.Length && s.CharAt(i) == 45) { eneg = true; i = i + 1; }
+            else if (i < s.Length && s.CharAt(i) == 43) { i = i + 1; }
+            int e = 0;
+            bool eany = false;
+            for (; i < s.Length && s.CharAt(i) >= 48 && s.CharAt(i) <= 57; i++)
+            {
+                e = e * 10 + (s.CharAt(i) - 48);
+                eany = true;
+            }
+            if (!eany) throw new FormatException("Bad exponent.");
+            double p = 1;
+            for (int k = 0; k < e; k++) p = p * 10;
+            if (eneg) v = v / p; else v = v * p;
+        }
+        if (i != s.Length)
+            throw new FormatException("Unexpected character in number.");
+        return neg ? 0 - v : v;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Console
+// ---------------------------------------------------------------------------
+public static class Console
+{
+    public static void Write(string s)
+    {
+        if (s == null) s = "";
+        char[] outBuf = new char[s.Length * 4 + 8];
+        int n = 0;
+        int i = 0;
+        while (i < s.Length)
+        {
+            int c = s.CharAt(i);
+            if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.Length)
+            {
+                int lo = s.CharAt(i + 1);
+                if (lo >= 0xDC00 && lo <= 0xDFFF)
+                {
+                    int cp = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
+                    n = EmitUtf8(outBuf, n, cp);
+                    i = i + 2;
+                    continue;
+                }
+            }
+            n = EmitUtf8(outBuf, n, c);
+            i = i + 1;
+        }
+        Sys.WriteStdout(outBuf, n);
+    }
+
+    static int EmitUtf8(char[] b, int n, int cp)
+    {
+        if (cp < 0x80) { b[n] = (char)cp; return n + 1; }
+        if (cp < 0x800)
+        {
+            b[n] = (char)(0xC0 + (cp >> 6));
+            b[n + 1] = (char)(0x80 + (cp & 0x3F));
+            return n + 2;
+        }
+        if (cp < 0x10000)
+        {
+            b[n] = (char)(0xE0 + (cp >> 12));
+            b[n + 1] = (char)(0x80 + ((cp >> 6) & 0x3F));
+            b[n + 2] = (char)(0x80 + (cp & 0x3F));
+            return n + 3;
+        }
+        b[n] = (char)(0xF0 + (cp >> 18));
+        b[n + 1] = (char)(0x80 + ((cp >> 12) & 0x3F));
+        b[n + 2] = (char)(0x80 + ((cp >> 6) & 0x3F));
+        b[n + 3] = (char)(0x80 + (cp & 0x3F));
+        return n + 4;
+    }
+
+    public static void WriteLine(string s) { Write(s); Write("\n"); }
+    public static void WriteLine() { Write("\n"); }
+    public static void WriteLine(object o)
+    {
+        if (o == null) WriteLine("");
+        else WriteLine(o.ToString());
+    }
+    public static void WriteLine(int v) { WriteLine(Str.OfInt(v)); }
+    public static void WriteLine(long v) { WriteLine(Str.OfLong(v)); }
+    public static void WriteLine(double v) { WriteLine(Str.OfDouble(v)); }
+    public static void WriteLine(bool v) { WriteLine(Str.OfBool(v)); }
+    public static void WriteLine(char v) { WriteLine(Str.OfChar(v)); }
+    public static void Write(int v) { Write(Str.OfInt(v)); }
+    public static void Write(long v) { Write(Str.OfLong(v)); }
+    public static void Write(double v) { Write(Str.OfDouble(v)); }
+    public static void Write(bool v) { Write(Str.OfBool(v)); }
+    public static void Write(char v) { Write(Str.OfChar(v)); }
+
+    public static void ErrorLine(string s)
+    {
+        if (s == null) s = "";
+        char[] outBuf = new char[s.Length * 4 + 8];
+        int n = 0;
+        for (int i = 0; i < s.Length; i++)
+        {
+            n = EmitUtf8(outBuf, n, s.CharAt(i));
+        }
+        Sys.WriteStderr(outBuf, n);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Math
+// ---------------------------------------------------------------------------
+public static class Math
+{
+    public const double PI = 3.141592653589793;
+    public const double E = 2.718281828459045;
+
+    public static int Abs(int v) { return v < 0 ? 0 - v : v; }
+    public static long Abs(long v) { return v < 0 ? 0 - v : v; }
+    public static double Abs(double v) { return v < 0 ? 0 - v : v; }
+
+    public static int Min(int a, int b) { return a < b ? a : b; }
+    public static long Min(long a, long b) { return a < b ? a : b; }
+    public static double Min(double a, double b) { return a < b ? a : b; }
+    public static int Max(int a, int b) { return a > b ? a : b; }
+    public static long Max(long a, long b) { return a > b ? a : b; }
+    public static double Max(double a, double b) { return a > b ? a : b; }
+
+    public static double Sqrt(double d) { return Sys.Sqrt(d); }
+    public static double Floor(double d) { return Sys.Floor(d); }
+    public static double Ceil(double d) { return Sys.Ceil(d); }
+
+    public static int Sign(int v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
+
+    public static double Pow(double b, int e)
+    {
+        if (e < 0) { return 1.0 / Pow(b, -e); }
+        double r = 1;
+        while (e > 0)
+        {
+            if ((e & 1) == 1) r = r * b;
+            b = b * b;
+            e = e >> 1;
+        }
+        return r;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// StringBuilder
+// ---------------------------------------------------------------------------
+public class StringBuilder
+{
+    char[] buf;
+    int len;
+
+    public StringBuilder() { buf = new char[32]; len = 0; }
+    public StringBuilder(string initial) { buf = new char[initial.Length + 16]; len = 0; Append(initial); }
+
+    public int Length { get { return len; } }
+
+    void Ensure(int extra)
+    {
+        if (len + extra > buf.Length)
+        {
+            int cap = buf.Length * 2 + extra + 16;
+            char[] nb = new char[cap];
+            for (int i = 0; i < len; i++) nb[i] = buf[i];
+            buf = nb;
+        }
+    }
+
+    public StringBuilder Append(string s)
+    {
+        if (s == null) s = "null";
+        Ensure(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            buf[len] = s.CharAt(i);
+            len = len + 1;
+        }
+        return this;
+    }
+
+    public StringBuilder Append(int v) { return Append(Str.OfInt(v)); }
+    public StringBuilder Append(long v) { return Append(Str.OfLong(v)); }
+    public StringBuilder Append(double v) { return Append(Str.OfDouble(v)); }
+    public StringBuilder Append(bool v) { return Append(Str.OfBool(v)); }
+    public StringBuilder Append(char v) { return Append(Str.OfChar(v)); }
+
+    public StringBuilder Append(object o)
+    {
+        if (o == null) return Append("null");
+        return Append(o.ToString());
+    }
+
+    public override string ToString()
+    {
+        return Sys.NewString(buf, len);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Compiler-internal helpers the runtime calls into
+// ---------------------------------------------------------------------------
+public static class Core
+{
+    public static void __FillTrace(Exception e)
+    {
+        if (e == null) return;
+        int depth = Sys.TraceDepth();
+        string t = "";
+        for (int i = 0; i < depth; i++)
+        {
+            string name = Sys.TraceAt(i);
+            if (name != null) t = t + "  at " + name + "\n";
+        }
+        e.__SetTrace(t);
+    }
+
+    public static void __Unhandled(Exception e)
+    {
+        string head = e == null ? "Unhandled exception\n" : "Unhandled exception: " + (e.Message == null ? "<nomsg>" : e.Message) + "\n";
+        Console.ErrorLine(head);
+        if (e != null && e.StackTrace != null) Console.ErrorLine(e.StackTrace);
+        Sys.Exit(1);
+    }
+
+    public static void __NoEnum(string cls, string name)
+    {
+        throw new ArgumentException("No enum constant " + cls + "." + name);
+    }
+
+    public static string[] __BuildArgs()
+    {
+        int n = Sys.ArgCount();
+        string[] r = new string[n];
+        for (int i = 0; i < n; i++)
+        {
+            char[] units = Sys.ArgUnits(i);
+            r[i] = Sys.NewString(units, units.Length);
+        }
+        return r;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// System.Func / System.Action: delegate types for lambdas and closures.
+// A lambda `(x) => x * 2` assigned to a `Func<int, int>` variable compiles to
+// a compiler-generated closure class deriving from Func<int, int> and
+// overriding Invoke. Call through the delegate with `.Invoke(...)`.
+// ---------------------------------------------------------------------------
+namespace System {
+public abstract class Func<R> {
+    public abstract R Invoke();
+}
+public abstract class Func<A, R> {
+    public abstract R Invoke(A a);
+}
+public abstract class Func<A, B, R> {
+    public abstract R Invoke(A a, B b);
+}
+public abstract class Action {
+    public abstract void Invoke();
+}
+public abstract class Action<A> {
+    public abstract void Invoke(A a);
+}
+public abstract class Action<A, B> {
+    public abstract void Invoke(A a, B b);
+}
+}
+
+// ---------------------------------------------------------------------------
+// System.Task: the result type of async methods.
+//
+// v1 model (documented): async methods run EAGERLY and SYNCHRONOUSLY. Calling
+// an `async Task<R> M()` runs M's body to completion and returns a completed
+// Task<R>; `await t` unwraps it (t.GetResult()). `async Task M()` behaves as
+// a plain void method. The syntax and types are stable; a later runtime can
+// make Task genuinely concurrent without changing user code.
+// ---------------------------------------------------------------------------
+namespace System {
+public class Task {
+    public bool IsCompleted;
+    public Task() { IsCompleted = true; }
+}
+public class Task<R> : Task {
+    public R Result;
+    public Task() { }
+    public Task(R v) { Result = v; IsCompleted = true; }
+    public R GetResult() { return Result; }
+}
+}

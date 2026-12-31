@@ -1,0 +1,18 @@
+// expect 22
+using System;
+class A {
+  static async Task<int> Compute() {
+    int x = 20;
+    return x + 2;
+  }
+  static async Task<int> Outer() {
+    int v = await Compute();
+    return v * 2;
+  }
+  static int Main() {
+    Task<int> t = Compute();
+    if (!t.IsCompleted) return 1;
+    int r = Outer().GetResult();
+    return r == 44 ? t.GetResult() : 2;      // Outer=44, t=22
+  }
+}

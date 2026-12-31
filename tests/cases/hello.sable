@@ -1,0 +1,10 @@
+// expect 7
+public class Program
+{
+    public static int Main(string[] args)
+    {
+        Console.WriteLine("Hello from Sable!");
+        Console.WriteLine(42);
+        return 7;
+    }
+}
