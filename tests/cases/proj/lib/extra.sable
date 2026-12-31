@@ -1,0 +1,5 @@
+namespace Demo {
+  class Util {
+    public static int Six() { return 6; }
+  }
+}

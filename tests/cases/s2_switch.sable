@@ -1,0 +1,19 @@
+// expect 8
+class A {
+  static int Pick(string s) {
+    switch (s) {
+      case "alpha": return 1;
+      case "beta": return 5;
+      default: return 9;
+    }
+  }
+  static int Main() {
+    int r = 0;
+    switch (2 + 1) {
+      case 1: r += 100; break;
+      case 3: r += 3; break;
+      default: r += 200; break;
+    }
+    return r + Pick("beta");    // r=3 (case 3) + 5 (Pick "beta")
+  }
+}

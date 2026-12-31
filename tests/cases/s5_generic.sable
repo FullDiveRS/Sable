@@ -1,0 +1,18 @@
+// expect 42
+class Box<T> {
+  public T V;
+  public T Get() { return V; }
+}
+class Pair<K, V> {
+  public K Key; public V Val;
+}
+class A {
+  static T First<T>(T a, T b) { return a; }
+  static int Main() {
+    Box<int> b = new Box<int>();
+    b.V = 42;
+    Pair<string, int> p = new Pair<string, int>();
+    p.Key = "k"; p.Val = 7;
+    return b.Get() == First(42, 99) && p.Val == 7 ? 42 : 1;
+  }
+}

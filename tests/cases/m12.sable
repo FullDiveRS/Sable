@@ -1,0 +1,18 @@
+// expect 131
+public class Program {
+    public static int Main() {
+        string s = "AB";
+        char[] outBuf = new char[s.Length * 4 + 8];
+        int n = 0;
+        int i = 0;
+        while (i < s.Length) {
+            int c = s.CharAt(i);
+            if (c < 0x80) { outBuf[n] = (char)c; n = n + 1; }
+            i = i + 1;
+        }
+        int sum = 0;
+        for (int k = 0; k < n; k++) sum = sum + outBuf[k];
+        Sys.WriteStdout(outBuf, n);
+        return sum;   // expect 65+66 = 131
+    }
+}

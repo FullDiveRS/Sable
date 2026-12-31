@@ -1,0 +1,12 @@
+// expect 16
+class A {
+  static void Bump(ref int v) { v = v + 1; }
+  static void Make(out int v) { v = 10; }
+  static int Main() {
+    int a = 5;
+    Bump(ref a);          // a = 6
+    int b;
+    Make(out b);          // b = 10
+    return a + b;         // 16
+  }
+}

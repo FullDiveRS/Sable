@@ -1,0 +1,9 @@
+// expect 42
+// script mode: top-level statements, no class/Main boilerplate
+using System;
+int product = 6 * 7;
+Console.WriteLine("product " + product);
+if (product > 40) Console.WriteLine("big");
+int sum = 0;
+for (int i = 1; i <= 6; i++) sum += i;
+return product == 42 && sum == 21 ? 42 : 1;

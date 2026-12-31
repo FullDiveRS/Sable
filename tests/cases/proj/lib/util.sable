@@ -1,0 +1,6 @@
+namespace Lib {
+  class Util {
+    public static int Eight() { return 8; }
+    public int Five() { return 5; }
+  }
+}

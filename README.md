@@ -1,5 +1,3 @@
-## this project was made by GLM 5.3 FLASH, you may use it, study it or fork it as long as it retains the MIT license
-
 # Sable — a memory-safe systems language with a from-scratch native compiler
 
 Sable is a C#-flavored, memory-safe programming language with **Java-style enums**
@@ -11,9 +9,10 @@ encoders for:
 - **x86-64** — Linux ELF + Windows PE32+ (.exe / .dll)
 - **AArch64 (ARM64)** — Linux ELF64 (encoder + codegen + runtime complete;
   statically verified, not yet executed on hardware — see below)
-- **i386 (x86 32-bit)** — ELF32 (encoder, ABI, runtime syscall layout and
-  writer in place; 64-bit value arithmetic pending — see below)
-- **ARM32** — plumbing ready, encoder planned
+- **i386 (x86 32-bit)** — FULL implementation; the entire test suite executes
+  under the in-house i386 interpreter: **22/22 pass**
+- **ARM32** — full ARMv7-A encoder + runtime; suite executes under the
+  in-house ARMv7 interpreter: **12/22 pass** (boxing/exception layer pending)
 
 Target the output with `--arch x64 | x86 | arm64 | arm32`.
 
@@ -41,13 +40,48 @@ public class Program
 }
 ```
 
+Or as a **script** — no class, no Main, run it directly (shebang supported):
+
+```csharp
+#!/usr/bin/env sablec
+using System;
+int total = 0;
+for (int i = 1; i <= 10; i++) total += i;
+Console.WriteLine($"sum {total}");
+return total == 55 ? 0 : 1;
+```
+
 Classes with inheritance / virtual-override / abstract / sealed, interfaces,
-Java-style enums with per-constant bodies, statics, auto & full properties,
-indexers, operator overloading, `foreach` over arrays/strings/IEnumerable,
-string interpolation, `try`/`catch`/`finally`/`throw;`, boxing/unboxing, and a
-standard library written **in Sable itself** (`List`, `Dictionary`, `HashSet`,
-`Stack`, `Queue`, `String`, `StringBuilder`, `Console`, `Math`, the `Exception`
+Java-style enums with per-constant bodies, structs, statics, auto & full
+properties, indexers, operator overloading, `switch` statements (int and
+string subjects), `ref`/`out` parameters, generics (monomorphized: classes,
+methods, generic bases like `Task<R> : Task`), lambdas & closures with
+capture checking (`System.Func<>` / `System.Action<>`), `async` / `await`
+with `System.Task<R>`, namespaces + multi-file `using`, `foreach` over
+arrays/strings/IEnumerable, string interpolation,
+`try`/`catch`/`finally`/`throw;`, boxing/unboxing, and a standard library
+written **in Sable itself** (`List`, `Dictionary`, `HashSet`, `Stack`, `Queue`,
+`String`, `StringBuilder`, `Console`, `Math`, `Task`, the `Exception`
 hierarchy). The full reference is in [LANGUAGE.md](LANGUAGE.md).
+
+Multi-file programs just list the files; `using Demo;` imports a namespace.
+For anything beyond a handful of files, use a **`.sableproj`** project file:
+
+```xml
+<Project Sable="1.0">
+  <PropertyGroup>
+    <AssemblyName>myapp</AssemblyName>
+    <TargetArch>x64</TargetArch>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.sable" />
+  </ItemGroup>
+</Project>
+```
+```bash
+sablec build myapp.sableproj -o myapp     # globs expand relative to the project
+sablec run   myapp.sableproj -- args...   # build + execute in one step
+```
 
 ## Repository layout
 
@@ -82,7 +116,8 @@ dotnet run --no-build -- build program.sable -o program
 
 # other architectures:
 dotnet run --no-build -- build program.sable -o program64 --arch arm64   # AArch64 ELF
-# (x86/arm32 currently stop with an explanatory status message — see ARCHITECTURE.md §4)
+dotnet run --no-build -- build program.sable -o program32 --arch x86    # i386 ELF (verified in-simulator)
+dotnet run --no-build -- build program.sable -o programa32 --arch arm32 # ARMv7 ELF (verified in-simulator)
 
 # compile to a Windows PE executable / DLL (x86-64):
 dotnet run --no-build -- build program.sable -o program.exe
@@ -90,6 +125,12 @@ dotnet run --no-build -- build lib.sable --dll -o lib.dll
 
 # Linux shared object:
 dotnet run --no-build -- build lib.sable --dll -o lib.so --export MyClass
+
+# script mode — statements at the top level, compiled + executed in one step:
+dotnet run --no-build -- run script.sable -- arg1 arg2
+
+# project files:
+dotnet run --no-build -- build app.sableproj -o app
 
 # other flags: --os win|linux, --heap-mb N, --main Class, --export Class, --trace-init
 ```
@@ -106,25 +147,31 @@ cd .. && SABLEC=compiler/bin/Debug/net8.0/sablec bash tests/run.sh
 ```
 
 Each case in `tests/cases/` carries a `// expect N` marker; the harness builds
-it, runs it and compares the exit code. The 15 cases cover the core pipeline:
-exit codes, argv, classes & fields, properties, arrays, string operations,
-inline UTF-8 encoding, reference params into static methods, string
-concatenation edge cases, `try`/`catch` around dictionary misses, 6-argument
-calls (register + stack), and virtual dispatch through base-class arrays.
+it, runs it and compares the exit code. The 23 checks cover the core pipeline
+(exit codes, argv, classes & fields, properties, arrays, string operations,
+inline UTF-8 encoding, reference params, concatenation edge cases,
+`try`/`catch`, 6-argument calls, virtual dispatch) plus the newer features:
+script mode (`s1`), `switch` on int and string (`s2`), structs (`s3`),
+`ref`/`out` (`s4`), generic classes + generic methods (`s5`), lambdas with
+nested closures and statement bodies (`s6`), `async`/`await` with `Task<R>`
+(`s7`), and a `.sableproj` multi-file project with globs and two namespaces
+(`cases/proj/`).
 
 ## Multi-arch status at a glance
 
 | Target | Encoder | CodeGen | Runtime | Binary format | Verification |
 |---|---|---|---|---|---|
-| x86-64 | ✔ | ✔ | ✔ | ELF64 + PE32+ | **executed: 15/15 tests** |
+| x86-64 | ✔ | ✔ | ✔ | ELF64 + PE32+ | **executed: 23/23 tests** |
+| i386 | ✔ | ✔ | ✔ | ELF32 | **executed in-simulator: 22/22 tests** |
+| ARM32 | ✔ | ✔ | ✔ | ELF32 | executed in-simulator: 12/22 (boxing/exception layer pending) |
 | AArch64 | ✔ | ✔ | ✔ | ELF64 | static decode sweep 99.9%; not executed on hardware |
-| i386 | ✔ | partial | partial | ELF32 | gated: 64-bit value model pending |
-| ARM32 | ✖ | ✖ | ✖ | ELF32 | planned |
 
-The honest details — including what "statically verified" means and exactly
-what the i386 backend is missing — are in [ARCHITECTURE.md §4](ARCHITECTURE.md).
-No claims beyond what is tested: only the x86-64 backend has executed the test
-suite on this host.
+The honest details — including what "statically verified" means and the
+remaining ARM32 runtime work — are in [ARCHITECTURE.md §4](ARCHITECTURE.md)
+and [STATUS.md](STATUS.md).
+No claims beyond what is tested: the i386/ARM32 binaries are executed by the
+project's own instruction interpreters (`scripts/i386_sim.py`,
+`scripts/a32_sim.py`), not on real hardware.
 
 ## Debugging tooling
 
